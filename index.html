@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Simulador Farmacia IPS FINAL PRO</title>
+
+<style>
+
+body{
+    font-family: Arial, Helvetica, sans-serif;
+    background:#eef3f9;
+    margin:0;
+}
+
+header{
+    background:white;
+    padding:15px;
+    text-align:center;
+    border-bottom:4px solid #2c7be5;
+    box-shadow:0 2px 5px rgba(0,0,0,.1);
+}
+
+header img{
+    max-height:85px;
+}
+
+.container{
+    padding:20px;
+    max-width:1100px;
+    margin:auto;
+}
+
+.card{
+    background:white;
+    padding:20px;
+    border-radius:12px;
+    margin-bottom:20px;
+    box-shadow:0 2px 8px rgba(0,0,0,.1);
+}
+
+h2,h3{
+    color:#1f3b63;
+}
+
+input,select,button{
+    padding:10px;
+    margin:6px 0;
+    width:100%;
+    border-radius:6px;
+    border:1px solid #ccc;
+    box-sizing:border-box;
+}
+
+button{
+    background:#2c7be5;
+    color:white;
+    border:none;
+    cursor:pointer;
+    font-weight:bold;
+}
+
+button:hover{
+    opacity:.9;
+}
+
+.btn-danger{
+    background:#dc3545;
+}
+
+.btn-gray{
+    background:#6c757d;
+}
+
+.hidden{
+    display:none;
+}
+
+iframe{
+    width:100%;
+    height:500px;
+    border:1px solid #ccc;
+    border-radius:10px;
+}
+
+.grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:10px;
+}
+
+#datosPaciente{
+    background:#f5f8fc;
+    padding:15px;
+    border-radius:8px;
+}
+
+#formula{
+    background:#fff8e6;
+    padding:15px;
+    border-radius:8px;
+}
+
+#lista{
+    background:#f8f9fa;
+    padding:15px;
+    border-radius:8px;
+}
+
+</style>
+</head>
+
+<body>
+
+<header>
+<img src="https://upload.wikimedia.org/wikipedia/commons/1/1c/Cruz_Verde_logo.svg" alt="Logo Farmacia">
+<h2>SIMULADOR FARMACIA IPS</h2>
+</header>
+
+<div class="container">
+
+<!-- LOGIN -->
+<div id="login" class="card">
+
+<h3>Ingreso del funcionario</h3>
+
+<input id="nombreEst" placeholder="Nombre completo del estudiante o funcionario">
+<input id="docEst" placeholder="Documento">
+
+<button onclick="login()">Ingresar</button>
+
+</div>
+
+<!-- MENU -->
+<div id="menu" class="card hidden">
+
+<h3>Menú principal</h3>
+
+<button onclick="irRegistro()">Nueva Atención</button>
+
+</div>
+
+<!-- REGISTRO -->
+<div id="registro" class="card hidden">
+
+<h3>Datos del Paciente</h3>
+
+<div class="grid">
+
+<div>
+<input id="nombrePac" placeholder="Nombre completo">
+</div>
+
+<div>
+<input id="telefono" placeholder="Teléfono">
+</div>
+
+<div>
+<input id="direccion" placeholder="Dirección">
+</div>
+
+<div>
+<select id="tipoDoc">
+<option>CC</option>
+<option>TI</option>
+<option>CE</option>
+<option>PA</option>
+</select>
+</div>
+
+<div>
+<input id="docPac" placeholder="Documento">
+</div>
+
+<div>
+<input id="eps" placeholder="EPS">
+</div>
+
+<div>
+<input id="ipsO" placeholder="IPS Origen">
+</div>
+
+<div>
+<input id="ipsD" placeholder="IPS Destino">
+</div>
+
+</div>
+
+<button onclick="irFarmacia()">Continuar</button>
+
+<button class="btn-danger" onclick="limpiarPaciente()">
+🧹 Limpiar formulario
+</button>
+
+<button class="btn-gray" onclick="volverMenu()">
+⬅ Volver
+</button>
+
+</div>
+
+<!-- FARMACIA -->
+<div id="farmacia" class="card hidden">
+
+<h3>Datos del Paciente</h3>
+
+<div id="datosPaciente"></div>
+
+<h3>Fórmula Médica</h3>
+
+<div id="formula"></div>
+
+<h3>Dispensación</h3>
+
+<select id="medicamento"></select>
+
+<input id="cantidad" type="number" placeholder="Cantidad">
+
+<div id="infoMed"></div>
+
+<button onclick="agregar()">Agregar medicamento</button>
+
+<button class="btn-danger" onclick="limpiar()">
+🧹 Limpiar dispensación
+</button>
+
+<ul id="lista"></ul>
+
+<button onclick="irPreview()">Vista previa PDF</button>
+
+<button class="btn-gray" onclick="volverRegistro()">
+⬅ Volver
+</button>
+
+</div>
+
+<!-- PREVIEW -->
+<div id="previewDiv" class="card hidden">
+
+<h3>Vista previa fórmula médica</h3>
+
+<iframe id="preview"></iframe>
+
+<button onclick="descargarPDF()">
+⬇ Descargar PDF
+</button>
+
+<button class="btn-gray" onclick="volverFarmacia()">
+⬅ Volver
+</button>
+
+</div>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<script>
+
+// ===== VARIABLES =====
+
+const loginDiv = document.getElementById("login");
+const menuDiv = document.getElementById("menu");
+const registroDiv = document.getElementById("registro");
+const farmaciaDiv = document.getElementById("farmacia");
+const previewDiv = document.getElementById("previewDiv");
+
+let funcionario = {};
+
+// ===== INVENTARIO =====
+
+let inventario = [
+
+{n:"Losartán",d:"50mg",f:"24h",i:"Hipertensión",stock:20},
+{n:"Metformina",d:"850mg",f:"12h",i:"Diabetes",stock:20},
+{n:"Amoxicilina",d:"500mg",f:"8h",i:"Infección",stock:20},
+{n:"Ibuprofeno",d:"400mg",f:"8h",i:"Dolor",stock:20},
+{n:"Omeprazol",d:"20mg",f:"24h",i:"Gastritis",stock:20},
+{n:"Enalapril",d:"10mg",f:"24h",i:"HTA",stock:20},
+{n:"Amlodipino",d:"5mg",f:"24h",i:"HTA",stock:20},
+{n:"Naproxeno",d:"500mg",f:"12h",i:"Dolor",stock:20},
+{n:"Prednisolona",d:"5mg",f:"24h",i:"Inflamación",stock:20},
+{n:"Dipirona",d:"500mg",f:"8h",i:"Dolor",stock:20}
+
+];
+
+// ===== RECETAS =====
+
+let recetas=[];
+
+for(let i=0;i<30;i++){
+
+    let cantidadMeds=Math.floor(Math.random()*2)+2;
+
+    let receta=[];
+
+    while(receta.length<cantidadMeds){
+
+        let med=inventario[Math.floor(Math.random()*inventario.length)];
+
+        if(!receta.includes(med)){
+            receta.push(med);
+        }
+    }
+
+    recetas.push(receta);
+}
+
+let recetaActual=[];
+let seleccionados=[];
+let pacienteGlobal={};
+let ultimoPDF=null;
+
+// ===== LOGIN =====
+
+function login(){
+
+    funcionario = {
+        nombre:nombreEst.value,
+        documento:docEst.value
+    };
+
+    loginDiv.classList.add("hidden");
+    menuDiv.classList.remove("hidden");
+}
+
+// ===== MENU =====
+
+function irRegistro(){
+
+    menuDiv.classList.add("hidden");
+    registroDiv.classList.remove("hidden");
+}
+
+function volverMenu(){
+
+    registroDiv.classList.add("hidden");
+    menuDiv.classList.remove("hidden");
+}
+
+function volverRegistro(){
+
+    farmaciaDiv.classList.add("hidden");
+    registroDiv.classList.remove("hidden");
+}
+
+function volverFarmacia(){
+
+    previewDiv.classList.add("hidden");
+    farmaciaDiv.classList.remove("hidden");
+}
+
+// ===== LIMPIAR PACIENTE =====
+
+function limpiarPaciente(){
+
+    nombrePac.value="";
+    telefono.value="";
+    direccion.value="";
+    tipoDoc.value="CC";
+    docPac.value="";
+    eps.value="";
+    ipsO.value="";
+    ipsD.value="";
+}
+
+// ===== FARMACIA =====
+
+function irFarmacia(){
+
+    pacienteGlobal = {
+
+        nombre:nombrePac.value,
+        telefono:telefono.value,
+        direccion:direccion.value,
+        tipoDoc:tipoDoc.value,
+        doc:docPac.value,
+        eps:eps.value,
+        ipsO:ipsO.value,
+        ipsD:ipsD.value
+    };
+
+    datosPaciente.innerHTML=`
+
+    <b>Nombre:</b> ${pacienteGlobal.nombre}<br><br>
+
+    <b>Teléfono:</b> ${pacienteGlobal.telefono}<br><br>
+
+    <b>Dirección:</b> ${pacienteGlobal.direccion}<br><br>
+
+    <b>Documento:</b> ${pacienteGlobal.tipoDoc} ${pacienteGlobal.doc}<br><br>
+
+    <b>EPS:</b> ${pacienteGlobal.eps}<br><br>
+
+    <b>IPS:</b> ${pacienteGlobal.ipsO} → ${pacienteGlobal.ipsD}
+
+    `;
+
+    recetaActual=recetas[Math.floor(Math.random()*recetas.length)];
+
+    formula.innerHTML=recetaActual.map(m=>
+
+        `• ${m.n} ${m.d} cada ${m.f}`
+
+    ).join("<br><br>");
+
+    cargarInventario();
+
+    registroDiv.classList.add("hidden");
+    farmaciaDiv.classList.remove("hidden");
+}
+
+// ===== INVENTARIO =====
+
+function cargarInventario(){
+
+    medicamento.innerHTML="";
+
+    inventario.forEach((m,i)=>{
+
+        let op=document.createElement("option");
+
+        op.value=i;
+
+        op.text=`${m.n} (Stock:${m.stock})`;
+
+        medicamento.add(op);
+    });
+}
+
+// ===== INFO =====
+
+medicamento.onchange=()=>{
+
+    let m=inventario[medicamento.value];
+
+    infoMed.innerHTML=`
+
+    <b>Dosis:</b> ${m.d}<br>
+
+    <b>Frecuencia:</b> cada ${m.f}<br>
+
+    <b>Indicación:</b> ${m.i}
+
+    `;
+};
+
+// ===== AGREGAR =====
+
+function agregar(){
+
+    let m=inventario[medicamento.value];
+
+    let cant=parseInt(cantidad.value);
+
+    if(!cant) return;
+
+    if(!recetaActual.includes(m)){
+
+        alert("❌ El medicamento no corresponde a la fórmula");
+
+        return;
+    }
+
+    if(m.stock<cant){
+
+        alert("❌ Inventario insuficiente");
+
+        return;
+    }
+
+    m.stock-=cant;
+
+    seleccionados.push({
+
+        ...m,
+        cant,
+        hora:new Date().toLocaleTimeString()
+
+    });
+
+    actualizar();
+
+    cargarInventario();
+}
+
+// ===== LISTA =====
+
+function actualizar(){
+
+    lista.innerHTML="";
+
+    seleccionados.forEach(m=>{
+
+        let li=document.createElement("li");
+
+        li.innerHTML=`
+        <b>${m.n}</b> - ${m.cant} unidades
+        <br>
+        Hora: ${m.hora}
+        `;
+
+        lista.appendChild(li);
+    });
+}
+
+// ===== LIMPIAR DISPENSACION =====
+
+function limpiar(){
+
+    seleccionados=[];
+
+    lista.innerHTML="";
+}
+
+// ===== PREVIEW =====
+
+async function irPreview(){
+
+    farmaciaDiv.classList.add("hidden");
+    previewDiv.classList.remove("hidden");
+
+    const { jsPDF } = window.jspdf;
+
+    let doc = new jsPDF();
+
+    // ENCABEZADO
+
+    doc.setFillColor(44,123,229);
+    doc.rect(0,0,220,30,"F");
+
+    doc.setTextColor(255,255,255);
+    doc.setFontSize(20);
+    doc.text("FARMACIA CRUZ VERDE IPS",20,18);
+
+    doc.setTextColor(0,0,0);
+
+    doc.setFontSize(12);
+
+    let y=40;
+
+    // DATOS PACIENTE
+
+    doc.setFont(undefined,"bold");
+    doc.text("DATOS DEL PACIENTE",20,y);
+
+    y+=10;
+
+    doc.setFont(undefined,"normal");
+
+    doc.text(`Nombre: ${pacienteGlobal.nombre}`,20,y); y+=8;
+    doc.text(`Documento: ${pacienteGlobal.tipoDoc} ${pacienteGlobal.doc}`,20,y); y+=8;
+    doc.text(`Teléfono: ${pacienteGlobal.telefono}`,20,y); y+=8;
+    doc.text(`Dirección: ${pacienteGlobal.direccion}`,20,y); y+=8;
+    doc.text(`EPS: ${pacienteGlobal.eps}`,20,y); y+=8;
+
+    y+=5;
+
+    // FORMULA
+
+    doc.setFont(undefined,"bold");
+    doc.text("FORMULA MÉDICA",20,y);
+
+    y+=10;
+
+    doc.setFont(undefined,"normal");
+
+    recetaActual.forEach(m=>{
+
+        doc.text(`• ${m.n} ${m.d} cada ${m.f}`,25,y);
+
+        y+=8;
+    });
+
+    y+=5;
+
+    // ENTREGA
+
+    doc.setFont(undefined,"bold");
+    doc.text("MEDICAMENTOS DISPENSADOS",20,y);
+
+    y+=10;
+
+    doc.setFont(undefined,"normal");
+
+    seleccionados.forEach(m=>{
+
+        doc.text(`${m.n} - ${m.cant} unidades`,25,y);
+
+        y+=8;
+    });
+
+    y+=15;
+
+    // FUNCIONARIO
+
+    doc.setFont(undefined,"bold");
+    doc.text("FUNCIONARIO RESPONSABLE",20,y);
+
+    y+=10;
+
+    doc.setFont(undefined,"normal");
+
+    doc.text(`Nombre: ${funcionario.nombre}`,20,y);
+
+    y+=8;
+
+    doc.text(`Documento: ${funcionario.documento}`,20,y);
+
+    y+=20;
+
+    // FIRMAS
+
+    doc.line(20,y,80,y);
+    doc.line(120,y,180,y);
+
+    y+=5;
+
+    doc.text("Firma funcionario",25,y);
+    doc.text("Firma paciente",130,y);
+
+    ultimoPDF = doc;
+
+    let blob=doc.output("blob");
+
+    preview.src=URL.createObjectURL(blob);
+}
+
+// ===== DESCARGAR =====
+
+function descargarPDF(){
+
+    ultimoPDF.save("formula_medica.pdf");
+
+    alert("PDF descargado correctamente ✔");
+
+    location.reload();
+}
+
+</script>
+
+</body>
+</html>
